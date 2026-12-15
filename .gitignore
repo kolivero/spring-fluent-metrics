@@ -1,0 +1,65 @@
+# Gradle
+.gradle/
+build/
+.kotlin/
+
+# Compiled output (Gradle uses build/, IDE Java tooling uses bin/ and out/)
+bin/
+out/
+*.class
+
+# Packaged artifacts
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+# Keep the wrapper jar. This must come after *.jar: the last matching rule wins.
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+.apt_generated/
+.apt_generated_tests/
+nbproject/
+.nb-gradle/
+
+# JMH and coverage output
+jmh-result*.json
+jmh-result*.txt
+*.exec
+
+# JVM crash and heap dumps
+hs_err_pid*
+replay_pid*
+*.hprof
+
+# Local environment and secrets (release signing keys must never be committed)
+.env
+.env.*
+local.properties
+*.log
+*.gpg
+*.asc
+*.p12
+*.jks
+*.keystore
+secring.*
+gradle-local.properties
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS and editor scratch files
+.DS_Store
+Thumbs.db
+*.swp
+*~

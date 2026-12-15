@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build
+        run: ./gradlew build javadoc
+        # `build` runs `check`, which includes the JaCoCo coverage verification (80% line, 75% branch
+        # on core and autoconfigure, see buildSrc/src/main/kotlin/CoverageThresholds.kt).
+
+      # Installs the four artifacts into the runner's ~/.m2, then builds a separate project that
+      # resolves them from there only. It catches packaging mistakes unit tests cannot see.
+      - name: Install locally and run the consumer check
+        run: |
+          ./gradlew publishToMavenLocal
+          ./gradlew -p consumer-check test
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports
+          path: "**/build/reports/jacoco/test/html"
+          if-no-files-found: ignore
+          # Reports are only useful for a short while; expiring them keeps artifact storage small.
+          retention-days: 7

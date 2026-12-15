@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: order-service
+  fluent-metrics:
+    common-tags:
+      service: order-service
+    cardinality-limit: 100
