@@ -324,6 +324,44 @@ class CardinalityLimitMeterFilterTest {
   }
 
   @Test
+  void remove_ofAMeter_freesItsPlaceForANewCombination() {
+    var metrics = FluentMetrics.builder(registry).cardinalityLimit(1).build();
+    metrics.counter("jobs.run", "job", "first").increment();
+
+    registry.remove(registry.get("jobs.run").counter());
+    metrics.counter("jobs.run", "job", "second").increment();
+
+    assertThat(registry.get("jobs.run").tag("job", "second").counter().count()).isEqualTo(1.0);
+    assertThat(seriesDropped("jobs.run")).isZero();
+  }
+
+  @Test
+  void remove_ofAMeterWithCommonTags_freesItsPlace() {
+    registry.config().commonTags("service", "orders");
+    var metrics = FluentMetrics.builder(registry).cardinalityLimit(1).build();
+    metrics.counter("jobs.run", "job", "first").increment();
+
+    registry.remove(registry.get("jobs.run").counter());
+    metrics.counter("jobs.run", "job", "second").increment();
+
+    assertThat(registry.find("jobs.run").tag("job", "second").counter()).isNotNull();
+  }
+
+  @Test
+  void remove_ofOneMeter_doesNotRaiseTheLimit() {
+    var metrics = FluentMetrics.builder(registry).cardinalityLimit(2).build();
+    metrics.counter("jobs.run", "job", "first").increment();
+    metrics.counter("jobs.run", "job", "second").increment();
+
+    registry.remove(registry.get("jobs.run").tag("job", "first").counter());
+    metrics.counter("jobs.run", "job", "third").increment();
+    metrics.counter("jobs.run", "job", "fourth").increment();
+
+    assertThat(registry.find("jobs.run").counters()).hasSize(2);
+    assertThat(seriesDropped("jobs.run")).isEqualTo(1.0);
+  }
+
+  @Test
   void builder_withALimitBelowOne_throwsAtTheCallSite() {
     assertThatThrownBy(() -> FluentMetrics.builder(registry).cardinalityLimit(0))
         .isInstanceOf(IllegalArgumentException.class);

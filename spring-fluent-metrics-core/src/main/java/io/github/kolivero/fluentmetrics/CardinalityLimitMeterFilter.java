@@ -20,8 +20,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Micrometer asks a filter whether to accept a meter only when the meter is about to be created
  * (a lookup of an existing meter never reaches the filter). So the limit costs nothing on the
- * normal path, and combinations accepted earlier keep working forever. A denied series gets a meter
- * that does nothing, so business code is unaffected.
+ * normal path, and combinations accepted earlier keep working. A denied series gets a meter that
+ * does nothing, so business code is unaffected.
+ *
+ * <p>A meter removed from the registry gives up its place, if {@link #release} is registered as the
+ * registry's removal listener.
  *
  * <p>Only meters created after the filter is installed are counted. The library's {@code
  * fluent.metrics.*} meters about itself are never limited.
@@ -62,6 +65,14 @@ final class CardinalityLimitMeterFilter implements MeterFilter {
     return MeterFilterReply.DENY;
   }
 
+  /** Frees the place of a meter that was removed, so the limit counts only meters that exist. */
+  void release(Meter removed) {
+    Series series = seriesByMeterName.get(removed.getId().getName());
+    if (series != null) {
+      series.remove(Tags.of(removed.getId().getTagsAsIterable()));
+    }
+  }
+
   private void reportDropped(String meterName, Series series) {
     if (series.firstDrop()) {
       log.warn(
@@ -93,6 +104,10 @@ final class CardinalityLimitMeterFilter implements MeterFilter {
       }
       accepted.add(tags);
       return true;
+    }
+
+    synchronized void remove(Tags tags) {
+      accepted.remove(tags);
     }
 
     /** True only for the first call, so the warning is logged once per meter name. */

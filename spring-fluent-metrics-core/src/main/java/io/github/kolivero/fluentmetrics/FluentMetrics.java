@@ -250,9 +250,10 @@ public final class FluentMetrics {
     /**
      * Limits how many distinct tag combinations each meter name may have, to protect the monitoring
      * system from tags with unbounded values. It applies only to meters created through the
-     * instances this builder creates; other meters in the registry are never limited. Combinations
-     * beyond the limit are dropped (the call does nothing), a warning is logged once per meter
-     * name, and {@code fluent.metrics.series.dropped} counts them. By default there is no limit.
+     * instances this builder creates; other meters in the registry are never limited. A meter
+     * removed from the registry no longer counts towards the limit. Combinations beyond the limit
+     * are dropped (the call does nothing), a warning is logged once per meter name, and {@code
+     * fluent.metrics.series.dropped} counts them. By default there is no limit.
      *
      * <p>The limit is enforced by a Micrometer {@code MeterFilter} installed on the registry, and
      * only counts meters created after {@link #build()}.
@@ -309,6 +310,7 @@ public final class FluentMetrics {
         installedFilter =
             new CardinalityLimitMeterFilter(cardinalityLimit, registry, safely, owned);
         registry.config().meterFilter(installedFilter);
+        registry.config().onMeterRemoved(installedFilter::release);
       }
     }
   }

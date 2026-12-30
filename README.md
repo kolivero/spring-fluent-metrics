@@ -143,7 +143,7 @@ Prometheus is the same with `order_process_seconds_count{outcome="failure"}`.
 | `spring.fluent-metrics.enabled` | `true` | `false` registers `FluentMetrics.noop()`. It works without a `MeterRegistry`, and common tags and the cardinality limit are not applied. |
 | `spring.fluent-metrics.prefix` | none | Prefix for every meter name made through `FluentMetrics`, for example `shop` gives `shop.orders.placed`. |
 | `spring.fluent-metrics.common-tags.<key>` | none | Tags added to every meter in the registry. A meter's own tag wins over a common tag with the same key. Meters registered before `FluentMetrics` is created do not get them. |
-| `spring.fluent-metrics.cardinality-limit` | `100` | Maximum tag combinations per meter name, for meters created through `FluentMetrics` (including `@Metric` and traces). Meters from your own Micrometer calls or other libraries are not limited. Must be at least 1. |
+| `spring.fluent-metrics.cardinality-limit` | `100` | Maximum tag combinations per meter name, for meters created through `FluentMetrics` (including `@Metric` and traces). Meters from your own Micrometer calls or other libraries are not limited. Removing a meter from the registry frees its place. Must be at least 1. |
 
 ```yaml
 spring:
