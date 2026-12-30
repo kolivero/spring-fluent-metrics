@@ -4,6 +4,7 @@ import io.micrometer.common.KeyValues;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.composite.CompositeMeterRegistry;
+import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.Objects;
@@ -27,8 +28,7 @@ public final class FluentMetrics {
 
   private static final FluentMetrics NOOP =
       new FluentMetrics(
-          newContext(
-              new CompositeMeterRegistry(), null, ObservationRegistry.NOOP, new OwnedMeterNames()),
+          newContext(discardingRegistry(), null, ObservationRegistry.NOOP, new OwnedMeterNames()),
           true);
 
   private final MetricsContext context;
@@ -39,6 +39,13 @@ public final class FluentMetrics {
     this.context = context;
     this.gauges = new GaugeRegistrar(context);
     this.noop = noop;
+  }
+
+  // Denied meters do nothing and are not stored, so the shared no-op instance never grows.
+  private static MeterRegistry discardingRegistry() {
+    var registry = new CompositeMeterRegistry();
+    registry.config().meterFilter(MeterFilter.deny());
+    return registry;
   }
 
   private static MetricsContext newContext(
@@ -70,9 +77,9 @@ public final class FluentMetrics {
    * Work passed to {@link FluentTimer#time(Runnable)} still runs, and its result is passed through.
    * The returned instance is shared and safe for concurrent use.
    *
-   * <p>It is built on a Micrometer composite registry that has no child registries, which hands out
-   * meters that do nothing. Gauges are not registered at all, because a composite registry would
-   * keep the gauge's supplier (and everything it captures) alive forever.
+   * <p>It is built on a Micrometer registry that denies every meter, so it hands out meters that do
+   * nothing and keeps none of them, however many different tags are used. Gauges are not registered
+   * at all.
    */
   public static FluentMetrics noop() {
     return NOOP;
@@ -195,9 +202,17 @@ public final class FluentMetrics {
     return new FluentTrace(spec(name, tagKeyValues), KeyValues.empty());
   }
 
+  // For tests: what an instance records on is otherwise invisible from outside.
+  MetricsContext context() {
+    return context;
+  }
+
   private MeterSpec spec(String name, Tags tags) {
     String resolved = context.names().resolve(name);
-    context.owned().claim(resolved);
+    // A no-op instance registers nothing, so it must not remember names either.
+    if (!noop) {
+      context.owned().claim(resolved);
+    }
     return new MeterSpec(context, resolved, tags, null);
   }
 

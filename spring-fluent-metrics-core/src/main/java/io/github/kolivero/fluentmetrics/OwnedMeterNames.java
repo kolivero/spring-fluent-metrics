@@ -23,6 +23,10 @@ final class OwnedMeterNames {
     }
   }
 
+  boolean isEmpty() {
+    return names.isEmpty();
+  }
+
   boolean owns(Meter.Id id) {
     String name = id.getName();
     return names.contains(name) || isActiveTimerOfOwnedName(name, id.getType());

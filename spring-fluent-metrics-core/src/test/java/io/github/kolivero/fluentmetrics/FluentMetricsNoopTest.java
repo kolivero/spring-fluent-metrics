@@ -52,6 +52,20 @@ class FluentMetricsNoopTest {
   }
 
   @Test
+  void noop_usedWithManyDistinctTags_keepsNoMetersOrNames() {
+    for (int i = 0; i < 100; i++) {
+      noop.counter("retained.counter", "id", "i" + i).increment();
+      noop.timer("retained.timer", "id", "i" + i).record(Duration.ofMillis(1));
+      noop.summary("retained.summary", "id", "i" + i).record(1);
+      noop.counter("retained.tagless").tag("id", null).increment();
+      noop.counter("retained.name" + i).increment();
+    }
+
+    assertThat(noop.context().registry().getMeters()).isEmpty();
+    assertThat(noop.context().owned().isEmpty()).isTrue();
+  }
+
+  @Test
   void time_runsTheWorkOnceAndPassesThroughItsResult() {
     var runs = new AtomicInteger();
 
