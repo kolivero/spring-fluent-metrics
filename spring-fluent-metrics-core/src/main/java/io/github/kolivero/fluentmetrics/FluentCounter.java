@@ -65,25 +65,18 @@ public final class FluentCounter {
    * is ignored (and reported once in the log) rather than corrupting the count.
    */
   public void increment(double amount) {
-    if (!isValidAmount(amount)) {
-      spec.context()
-          .safely()
-          .handle(
-              INCREMENT,
-              new IllegalArgumentException(
-                  "Ignored counter '%s' increment of %s: must be finite and not negative"
-                      .formatted(spec.name(), amount)));
+    if (!Amounts.isValid(amount)) {
+      spec.reject(
+          INCREMENT,
+          "Ignored counter '%s' increment of %s: must be finite and not negative"
+              .formatted(spec.name(), amount));
       return;
     }
     try {
       meter().increment(amount);
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(INCREMENT, failure);
+      spec.handle(INCREMENT, failure);
     }
-  }
-
-  private static boolean isValidAmount(double amount) {
-    return amount >= 0 && Double.isFinite(amount);
   }
 
   private Counter meter() {

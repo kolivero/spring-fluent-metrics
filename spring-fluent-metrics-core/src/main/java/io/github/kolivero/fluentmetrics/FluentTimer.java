@@ -53,19 +53,16 @@ public final class FluentTimer {
   /** Records a duration that was measured elsewhere. Null or negative durations are ignored. */
   public void record(Duration duration) {
     if (duration == null || duration.isNegative()) {
-      spec.context()
-          .safely()
-          .handle(
-              RECORD,
-              new IllegalArgumentException(
-                  "Ignored timer '%s' duration of %s: must not be null or negative"
-                      .formatted(spec.name(), duration)));
+      spec.reject(
+          RECORD,
+          "Ignored timer '%s' duration of %s: must not be null or negative"
+              .formatted(spec.name(), duration));
       return;
     }
     try {
       meter().record(duration);
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(RECORD, failure);
+      spec.handle(RECORD, failure);
     }
   }
 
@@ -95,7 +92,7 @@ public final class FluentTimer {
     try {
       sample.stop(meter());
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(RECORD, failure);
+      spec.handle(RECORD, failure);
     }
   }
 

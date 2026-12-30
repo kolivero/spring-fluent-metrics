@@ -17,7 +17,7 @@ java {
 
 dependencies {
     // Same Spring Boot line the library is built against.
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+    implementation(platform(libs.spring.boot.dependencies))
 
     implementation("io.github.kolivero:spring-fluent-metrics-spring-boot-starter:$fluentMetricsVersion")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

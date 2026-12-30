@@ -143,7 +143,7 @@ public final class FluentTrace {
       }
       return observation.start();
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(START, failure);
+      spec.handle(START, failure);
       return null;
     }
   }
@@ -152,7 +152,7 @@ public final class FluentTrace {
     try {
       return observation.openScope();
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(SCOPE, failure);
+      spec.handle(SCOPE, failure);
       // Micrometer makes a new scope current before telling the handlers, so it may be left behind.
       Observation.Scope halfOpened = spec.context().observations().getCurrentObservationScope();
       if (halfOpened != previous) {
@@ -168,7 +168,7 @@ public final class FluentTrace {
         markFailed(observation);
       }
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(CLASSIFY, failure);
+      spec.handle(CLASSIFY, failure);
     }
   }
 
@@ -181,7 +181,7 @@ public final class FluentTrace {
       markFailed(observation);
       observation.error(businessFailure);
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(ERROR, failure);
+      spec.handle(ERROR, failure);
     }
   }
 
@@ -194,7 +194,7 @@ public final class FluentTrace {
     try {
       scope.close();
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(SCOPE, failure);
+      spec.handle(SCOPE, failure);
       spec.context().observations().setCurrentObservationScope(previous);
     }
   }
@@ -203,7 +203,7 @@ public final class FluentTrace {
     try {
       observation.stop();
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(STOP, failure);
+      spec.handle(STOP, failure);
     }
   }
 }

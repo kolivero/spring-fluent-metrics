@@ -14,6 +14,16 @@ import java.util.Map;
  */
 record MeterSpec(MetricsContext context, String name, Tags tags, String description) {
 
+  /** Reports a failure inside instrumentation; see {@link Safely#handle}. */
+  void handle(String kind, Throwable failure) {
+    context.safely().handle(kind, failure);
+  }
+
+  /** Reports a value that was ignored because recording it would corrupt the meter. */
+  void reject(String kind, String message) {
+    handle(kind, new IllegalArgumentException(message));
+  }
+
   MeterSpec withTag(String key, String value) {
     return withTags(TagInput.add(tags, key, value, context.tagDrops()));
   }

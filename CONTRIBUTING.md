@@ -35,7 +35,6 @@ These standards apply to every change, human or generated. The code is meant to 
 - Test names state the behavior, for example `increment_withNullTagValue_dropsTagAndCountsDrop`. Use given/when/then comments in longer tests.
 - No `Thread.sleep`: use Awaitility or latches. Every concurrent test has a timeout.
 - Test first. Keep each test about one behavior.
-- The `core` module cannot use `spring-fluent-metrics-test` (it depends on core, so that would be a cycle).
 
 ## Build
 

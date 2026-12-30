@@ -55,25 +55,18 @@ public final class FluentSummary {
    * rather than skewing the statistics.
    */
   public void record(double amount) {
-    if (!isValidAmount(amount)) {
-      spec.context()
-          .safely()
-          .handle(
-              RECORD,
-              new IllegalArgumentException(
-                  "Ignored summary '%s' value of %s: must be finite and not negative"
-                      .formatted(spec.name(), amount)));
+    if (!Amounts.isValid(amount)) {
+      spec.reject(
+          RECORD,
+          "Ignored summary '%s' value of %s: must be finite and not negative"
+              .formatted(spec.name(), amount));
       return;
     }
     try {
       meter().record(amount);
     } catch (RuntimeException | Error failure) {
-      spec.context().safely().handle(RECORD, failure);
+      spec.handle(RECORD, failure);
     }
-  }
-
-  private static boolean isValidAmount(double amount) {
-    return amount >= 0 && Double.isFinite(amount);
   }
 
   private DistributionSummary meter() {

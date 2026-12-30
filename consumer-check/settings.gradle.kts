@@ -9,4 +9,10 @@ dependencyResolutionManagement {
         }
         mavenCentral()
     }
+    // Reuse the root version catalog, so the Spring Boot version is declared in one place.
+    versionCatalogs {
+        create("libs") {
+            from(files("../gradle/libs.versions.toml"))
+        }
+    }
 }
