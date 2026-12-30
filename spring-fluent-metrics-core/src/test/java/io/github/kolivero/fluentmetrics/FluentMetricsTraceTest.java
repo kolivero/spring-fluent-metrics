@@ -24,6 +24,10 @@ class FluentMetricsTraceTest {
     return FluentMetrics.builder(registry).observationRegistry(observations).build();
   }
 
+  private FluentMetrics tracing(ObservationRegistry observations) {
+    return FluentMetrics.builder(registry).observationRegistry(observations).build();
+  }
+
   // --- With the default observation registry (a timer per trace). ---
 
   @Test
@@ -243,6 +247,62 @@ class FluentMetricsTraceTest {
 
     assertThat(opening.trace("checkout.submit").call(() -> "done")).isEqualTo("done");
     assertThat(closing.trace("checkout.submit").call(() -> "done")).isEqualTo("done");
+  }
+
+  @Test
+  void run_whenAHandlerFailsToOpenAScope_leavesNoScopeOnTheThread() {
+    ObservationRegistry observations = ObservationRegistry.create();
+    var earlier = new RecordingObservationHandler();
+    observations
+        .observationConfig()
+        .observationHandler(earlier)
+        .observationHandler(new RecordingObservationHandler().failOnScopeOpened());
+
+    tracing(observations).trace("checkout.submit").run(() -> {});
+
+    assertThat(observations.getCurrentObservationScope()).isNull();
+    // The handler that did open the scope is told to close it.
+    assertThat(earlier.events()).containsSubsequence("scopeOpened", "scopeClosed", "stop");
+  }
+
+  @Test
+  void run_whenAScopeFailsToOpenInsideAnotherScope_restoresTheOuterOne() {
+    ObservationRegistry observations = ObservationRegistry.create();
+    var failing = new RecordingObservationHandler();
+    observations.observationConfig().observationHandler(failing);
+    Observation outer = Observation.start("outer", observations);
+
+    try (Observation.Scope outerScope = outer.openScope()) {
+      failing.failOnScopeOpened();
+      tracing(observations).trace("checkout.submit").run(() -> {});
+
+      assertThat(observations.getCurrentObservationScope()).isSameAs(outerScope);
+    }
+  }
+
+  @Test
+  void run_whenAHandlerFailsToCloseAScope_leavesNoScopeOnTheThread() {
+    ObservationRegistry observations = ObservationRegistry.create();
+    observations
+        .observationConfig()
+        .observationHandler(new RecordingObservationHandler().failOnScopeClosed());
+
+    tracing(observations).trace("checkout.submit").run(() -> {});
+
+    assertThat(observations.getCurrentObservationScope()).isNull();
+  }
+
+  @Test
+  void run_whenAScopeFailsToOpenAndToClose_stillLeavesNoScopeOnTheThread() {
+    ObservationRegistry observations = ObservationRegistry.create();
+    observations
+        .observationConfig()
+        .observationHandler(
+            new RecordingObservationHandler().failOnScopeOpened().failOnScopeClosed());
+
+    tracing(observations).trace("checkout.submit").run(() -> {});
+
+    assertThat(observations.getCurrentObservationScope()).isNull();
   }
 
   @Test

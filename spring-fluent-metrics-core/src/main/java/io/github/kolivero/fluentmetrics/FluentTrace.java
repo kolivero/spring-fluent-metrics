@@ -113,7 +113,8 @@ public final class FluentTrace {
     if (observation == null) {
       return work.get();
     }
-    Observation.Scope scope = openScope(observation);
+    Observation.Scope previous = spec.context().observations().getCurrentObservationScope();
+    Observation.Scope scope = openScope(observation, previous);
     try {
       T result = work.get();
       if (succeeded != null) {
@@ -124,7 +125,7 @@ public final class FluentTrace {
       recordError(observation, failure);
       throw failure;
     } finally {
-      closeScope(scope);
+      closeScope(scope, previous);
       stop(observation);
     }
   }
@@ -147,11 +148,16 @@ public final class FluentTrace {
     }
   }
 
-  private Observation.Scope openScope(Observation observation) {
+  private Observation.Scope openScope(Observation observation, Observation.Scope previous) {
     try {
       return observation.openScope();
     } catch (RuntimeException | Error failure) {
       spec.context().safely().handle(SCOPE, failure);
+      // Micrometer makes a new scope current before telling the handlers, so it may be left behind.
+      Observation.Scope halfOpened = spec.context().observations().getCurrentObservationScope();
+      if (halfOpened != previous) {
+        closeScope(halfOpened, previous);
+      }
       return null;
     }
   }
@@ -179,7 +185,9 @@ public final class FluentTrace {
     }
   }
 
-  private void closeScope(Observation.Scope scope) {
+  // A scope that fails to close stays current, and later work on this thread would join this
+  // trace, so the previous scope is put back by hand.
+  private void closeScope(Observation.Scope scope, Observation.Scope previous) {
     if (scope == null) {
       return;
     }
@@ -187,6 +195,7 @@ public final class FluentTrace {
       scope.close();
     } catch (RuntimeException | Error failure) {
       spec.context().safely().handle(SCOPE, failure);
+      spec.context().observations().setCurrentObservationScope(previous);
     }
   }
 
