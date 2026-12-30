@@ -4,6 +4,7 @@ A small fluent API for metrics and traces in Spring Boot applications, built on 
 
 ```groovy
 implementation 'io.github.kolivero:spring-fluent-metrics-spring-boot-starter:0.1.0-SNAPSHOT'   // 1. add it
+implementation 'org.springframework.boot:spring-boot-starter-actuator'                          //    with Actuator
 ```
 ```java
 OrderService(FluentMetrics metrics) { this.metrics = metrics; }                        // 2. inject it
@@ -11,6 +12,8 @@ OrderService(FluentMetrics metrics) { this.metrics = metrics; }                 
 ```java
 metrics.counter("orders.placed").increment();
 ```
+
+> **Requires a `MeterRegistry` bean.** Spring Boot Actuator creates one, and the starter does not bring Actuator with it. Without a registry there is no `FluentMetrics` bean, so the application fails at startup with `No qualifying bean`.
 
 > **Status:** not published anywhere. Build it from source and install it into your local Maven repository (see [Use it from another project on your machine](#use-it-from-another-project-on-your-machine)). The dependency line above shows the coordinates you will use.
 
@@ -242,6 +245,7 @@ repositories {
 
 dependencies {
     implementation 'io.github.kolivero:spring-fluent-metrics-spring-boot-starter:0.1.0-SNAPSHOT'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator' // provides the MeterRegistry
     testImplementation 'io.github.kolivero:spring-fluent-metrics-test:0.1.0-SNAPSHOT'
 }
 ```
@@ -253,6 +257,11 @@ Maven uses your local repository automatically:
   <groupId>io.github.kolivero</groupId>
   <artifactId>spring-fluent-metrics-spring-boot-starter</artifactId>
   <version>0.1.0-SNAPSHOT</version>
+</dependency>
+<!-- Provides the MeterRegistry. The version comes from Spring Boot's dependency management. -->
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-actuator</artifactId>
 </dependency>
 ```
 
