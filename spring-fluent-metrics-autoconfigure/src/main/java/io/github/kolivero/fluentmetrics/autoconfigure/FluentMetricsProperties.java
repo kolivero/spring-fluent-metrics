@@ -22,7 +22,10 @@ public class FluentMetricsProperties {
    */
   private Map<String, String> commonTags = new LinkedHashMap<>();
 
-  /** Maximum number of distinct tag combinations allowed per meter name. Must be at least 1. */
+  /**
+   * Maximum number of distinct tag combinations per meter name, for meters created through
+   * FluentMetrics. Must be at least 1.
+   */
   private int cardinalityLimit = 100;
 
   /** Returns whether metrics are recorded. */

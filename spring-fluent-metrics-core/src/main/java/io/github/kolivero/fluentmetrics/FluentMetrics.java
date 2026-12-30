@@ -27,7 +27,9 @@ public final class FluentMetrics {
 
   private static final FluentMetrics NOOP =
       new FluentMetrics(
-          newContext(new CompositeMeterRegistry(), null, ObservationRegistry.NOOP), true);
+          newContext(
+              new CompositeMeterRegistry(), null, ObservationRegistry.NOOP, new OwnedMeterNames()),
+          true);
 
   private final MetricsContext context;
   private final GaugeRegistrar gauges;
@@ -40,10 +42,14 @@ public final class FluentMetrics {
   }
 
   private static MetricsContext newContext(
-      MeterRegistry registry, String prefix, ObservationRegistry observations) {
+      MeterRegistry registry,
+      String prefix,
+      ObservationRegistry observations,
+      OwnedMeterNames owned) {
     var safely = new Safely(new FailureReporter());
     var tagDrops = new DroppedTagsCounter(registry, safely);
-    return new MetricsContext(registry, new MeterNames(prefix), safely, tagDrops, observations);
+    var names = new MeterNames(prefix);
+    return new MetricsContext(registry, names, owned, safely, tagDrops, observations);
   }
 
   /** Creates an instance that records on the given registry, with default settings. */
@@ -190,7 +196,9 @@ public final class FluentMetrics {
   }
 
   private MeterSpec spec(String name, Tags tags) {
-    return new MeterSpec(context, context.names().resolve(name), tags, null);
+    String resolved = context.names().resolve(name);
+    context.owned().claim(resolved);
+    return new MeterSpec(context, resolved, tags, null);
   }
 
   private MeterSpec spec(String name, String[] tagKeyValues) {
@@ -202,6 +210,8 @@ public final class FluentMetrics {
   public static final class Builder {
 
     private final MeterRegistry registry;
+    // Shared by everything this builder creates, because they share one cardinality filter.
+    private final OwnedMeterNames owned = new OwnedMeterNames();
     private String prefix;
     private int cardinalityLimit;
     private ObservationRegistry observationRegistry;
@@ -224,9 +234,10 @@ public final class FluentMetrics {
 
     /**
      * Limits how many distinct tag combinations each meter name may have, to protect the monitoring
-     * system from tags with unbounded values. Combinations beyond the limit are dropped (the call
-     * does nothing), a warning is logged once per meter name, and {@code
-     * fluent.metrics.series.dropped} counts them. By default there is no limit.
+     * system from tags with unbounded values. It applies only to meters created through the
+     * instances this builder creates; other meters in the registry are never limited. Combinations
+     * beyond the limit are dropped (the call does nothing), a warning is logged once per meter
+     * name, and {@code fluent.metrics.series.dropped} counts them. By default there is no limit.
      *
      * <p>The limit is enforced by a Micrometer {@code MeterFilter} installed on the registry, and
      * only counts meters created after {@link #build()}.
@@ -263,7 +274,7 @@ public final class FluentMetrics {
      * @throws IllegalArgumentException if the prefix is not a valid name
      */
     public FluentMetrics build() {
-      MetricsContext context = newContext(registry, prefix, observations());
+      MetricsContext context = newContext(registry, prefix, observations(), owned);
       installCardinalityFilter(context.safely());
       return new FluentMetrics(context, false);
     }
@@ -280,7 +291,8 @@ public final class FluentMetrics {
     // Installed once per builder, so building twice does not stack two filters on the registry.
     private void installCardinalityFilter(Safely safely) {
       if (cardinalityLimit > 0 && installedFilter == null) {
-        installedFilter = new CardinalityLimitMeterFilter(cardinalityLimit, registry, safely);
+        installedFilter =
+            new CardinalityLimitMeterFilter(cardinalityLimit, registry, safely, owned);
         registry.config().meterFilter(installedFilter);
       }
     }

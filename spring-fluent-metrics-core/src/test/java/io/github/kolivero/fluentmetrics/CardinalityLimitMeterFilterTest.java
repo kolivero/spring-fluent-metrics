@@ -25,9 +25,17 @@ class CardinalityLimitMeterFilterTest {
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
   private CardinalityLimitMeterFilter installFilter(int limit) {
-    var filter = new CardinalityLimitMeterFilter(limit, registry, safely());
+    var filter = new CardinalityLimitMeterFilter(limit, registry, safely(), owned());
     registry.config().meterFilter(filter);
     return filter;
+  }
+
+  /** The names these tests register directly, claimed as if the library had created them. */
+  private static OwnedMeterNames owned() {
+    var owned = new OwnedMeterNames();
+    owned.claim("orders");
+    owned.claim("payments");
+    return owned;
   }
 
   private static Safely safely() {
@@ -151,7 +159,7 @@ class CardinalityLimitMeterFilterTest {
 
   @Test
   void accept_forACombinationAlreadyAccepted_acceptsItAgainEvenAtTheLimit() {
-    var filter = new CardinalityLimitMeterFilter(1, registry, safely());
+    var filter = new CardinalityLimitMeterFilter(1, registry, safely(), owned());
 
     assertThat(filter.accept(counterId("r1"))).isEqualTo(MeterFilterReply.NEUTRAL);
     // Micrometer asks again if a meter was removed and is created anew.
@@ -175,7 +183,9 @@ class CardinalityLimitMeterFilterTest {
 
   @Test
   void accept_neverLimitsTheLibrarysOwnMeters() {
-    installFilter(1);
+    var owned = owned();
+    owned.claim("fluent.metrics.tags.dropped");
+    registry.config().meterFilter(new CardinalityLimitMeterFilter(1, registry, safely(), owned));
 
     for (int i = 0; i < 5; i++) {
       registry.counter("fluent.metrics.tags.dropped", "reason", "reason" + i);
@@ -186,7 +196,7 @@ class CardinalityLimitMeterFilterTest {
 
   @Test
   void accept_whenTheRegistryCannotRecordTheDrop_stillDeniesWithoutThrowing() {
-    var filter = new CardinalityLimitMeterFilter(1, new FlakyMeterRegistry(), safely());
+    var filter = new CardinalityLimitMeterFilter(1, new FlakyMeterRegistry(), safely(), owned());
 
     assertThat(filter.accept(counterId("r1"))).isEqualTo(MeterFilterReply.NEUTRAL);
     assertThat(filter.accept(counterId("r2"))).isEqualTo(MeterFilterReply.DENY);
@@ -223,8 +233,7 @@ class CardinalityLimitMeterFilterTest {
 
   @Test
   void constructor_withALimitBelowOne_throws() {
-    assertThatThrownBy(
-            () -> new CardinalityLimitMeterFilter(0, registry, new Safely(new FailureReporter())))
+    assertThatThrownBy(() -> new CardinalityLimitMeterFilter(0, registry, safely(), owned()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("0");
   }
@@ -269,6 +278,49 @@ class CardinalityLimitMeterFilterTest {
 
     assertThat(registry.find("orders.placed").counters()).hasSize(1);
     assertThat(seriesDropped("orders.placed")).isEqualTo(1.0);
+  }
+
+  @Test
+  void fluentMetrics_withACardinalityLimit_leavesMetersItDidNotCreateUnlimited() {
+    FluentMetrics.builder(registry).cardinalityLimit(1).build();
+
+    for (int i = 1; i <= 5; i++) {
+      registry.counter("http.client.requests", "uri", "u" + i);
+    }
+
+    assertThat(registry.find("http.client.requests").counters()).hasSize(5);
+    assertThat(seriesDropped("http.client.requests")).isZero();
+  }
+
+  @Test
+  void fluentMetrics_withAPrefix_limitsThePrefixedName() {
+    var metrics = FluentMetrics.builder(registry).prefix("shop").cardinalityLimit(1).build();
+
+    metrics.counter("orders.placed", "region", "r1").increment();
+    metrics.counter("orders.placed", "region", "r2").increment();
+
+    assertThat(registry.find("shop.orders.placed").counters()).hasSize(1);
+  }
+
+  @Test
+  void fluentMetrics_withACardinalityLimit_limitsGauges() {
+    var metrics = FluentMetrics.builder(registry).cardinalityLimit(1).build();
+
+    metrics.gauge("queue.depth", () -> 1, "queue", "q1");
+    metrics.gauge("queue.depth", () -> 1, "queue", "q2");
+
+    assertThat(registry.find("queue.depth").gauges()).hasSize(1);
+  }
+
+  @Test
+  void fluentMetrics_withACardinalityLimit_limitsBothTimersOfATrace() {
+    var metrics = FluentMetrics.builder(registry).cardinalityLimit(1).build();
+
+    metrics.trace("checkout", "region", "r1").run(() -> {});
+    metrics.trace("checkout", "region", "r2").run(() -> {});
+
+    assertThat(registry.find("checkout").timers()).hasSize(1);
+    assertThat(registry.find("checkout.active").longTaskTimers()).hasSize(1);
   }
 
   @Test

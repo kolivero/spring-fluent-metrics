@@ -14,15 +14,17 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Protects the monitoring system from tags with unbounded values (user ids, timestamps) by limiting
- * how many distinct tag combinations each meter name may have.
+ * how many distinct tag combinations each meter name may have. Only meters created through the
+ * library are limited: those of the application and of other libraries in the same registry are
+ * left alone.
  *
  * <p>Micrometer asks a filter whether to accept a meter only when the meter is about to be created
  * (a lookup of an existing meter never reaches the filter). So the limit costs nothing on the
  * normal path, and combinations accepted earlier keep working forever. A denied series gets a meter
  * that does nothing, so business code is unaffected.
  *
- * <p>Only meters created after the filter is installed are counted. The library's own {@code
- * fluent.metrics.*} meters are never limited.
+ * <p>Only meters created after the filter is installed are counted. The library's {@code
+ * fluent.metrics.*} meters about itself are never limited.
  */
 final class CardinalityLimitMeterFilter implements MeterFilter {
 
@@ -31,9 +33,11 @@ final class CardinalityLimitMeterFilter implements MeterFilter {
   private final int maxSeriesPerMeter;
   private final MeterRegistry registry;
   private final Safely safely;
+  private final OwnedMeterNames owned;
   private final ConcurrentMap<String, Series> seriesByMeterName = new ConcurrentHashMap<>();
 
-  CardinalityLimitMeterFilter(int maxSeriesPerMeter, MeterRegistry registry, Safely safely) {
+  CardinalityLimitMeterFilter(
+      int maxSeriesPerMeter, MeterRegistry registry, Safely safely, OwnedMeterNames owned) {
     if (maxSeriesPerMeter < 1) {
       throw new IllegalArgumentException(
           "The cardinality limit must be at least 1 but was " + maxSeriesPerMeter);
@@ -41,12 +45,13 @@ final class CardinalityLimitMeterFilter implements MeterFilter {
     this.maxSeriesPerMeter = maxSeriesPerMeter;
     this.registry = registry;
     this.safely = safely;
+    this.owned = owned;
   }
 
   @Override
   public MeterFilterReply accept(Meter.Id id) {
     String meterName = id.getName();
-    if (InternalMeters.isInternal(meterName)) {
+    if (InternalMeters.isInternal(meterName) || !owned.owns(id)) {
       return MeterFilterReply.NEUTRAL;
     }
     Series series = seriesByMeterName.computeIfAbsent(meterName, name -> new Series());
